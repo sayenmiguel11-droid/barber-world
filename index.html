@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barber World. — Sistema de Agendamento para Barbearias</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tipografia Editorial: Space Grotesk (Display & Títulos) + Inter (Corpo Limpo) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              950: '#030B1A',
+              900: '#071947',
+              800: '#0B2566',
+              700: '#10348C',
+            },
+            cyan: {
+              electric: '#00A8FF',
+              soft: '#38BDF8',
+            }
+          },
+          fontFamily: {
+            display: ['Space Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #030B1A;
+      color: #FFFFFF;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .font-editorial {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    /* Elementos geométricos translúcidos 3D estilo vidro */
+    .glass-prism {
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(0, 168, 255, 0.14) 45%,
+        rgba(3, 11, 26, 0.45) 100%
+      );
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.5),
+        inset 0 -8px 20px rgba(0, 168, 255, 0.22),
+        0 25px 50px -12px rgba(0, 0, 0, 0.65);
+    }
+
+    .glass-prism-inner {
+      background: rgba(3, 11, 26, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Botão pílula branco com seta circular */
+    .pill-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      background-color: #FFFFFF;
+      color: #030B1A;
+      border-radius: 9999px;
+      padding: 0.35rem 0.4rem 0.35rem 1.35rem;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: 0.875rem;
+      transition: transform 0.22s ease, background-color 0.22s ease;
+      cursor: pointer;
+    }
+
+    .pill-cta:hover {
+      background-color: #38BDF8;
+      transform: translateY(-1px);
+    }
+
+    .pill-cta-circle {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px;
+      background-color: #030B1A;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.22s ease;
+    }
+
+    .pill-cta:hover .pill-cta-circle {
+      transform: translateX(2px);
+    }
+
+    /* Bordas finas editoriais */
+    .editorial-border {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .editorial-border-cyan {
+      border: 1px solid rgba(0, 168, 255, 0.38);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(16deg); }
+      50% { transform: translateY(-10px) rotate(19deg); }
+    }
+
+    @keyframes floatReverse {
+      0%, 100% { transform: translateY(0px) rotate(-18deg); }
+      50% { transform: translateY(8px) rotate(-15deg); }
+    }
+
+    .animate-float-1 {
+      animation: floatSlow 7s ease-in-out infinite;
+    }
+
+    .animate-float-2 {
+      animation: floatReverse 8s ease-in-out infinite;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #030B1A; }
+    ::-webkit-scrollbar-thumb { background: #10348C; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-electric selection:text-navy-950">
+
+  <!-- TOAST DISCRETO -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- ======================================================================= -->
+  <!-- 1. LANDING PAGE EDITORIAL (FLUXO PAGO ANTES DO ACESSO)                  -->
+  <!-- ======================================================================= -->
+  <div id="view-landing" class="app-view flex-1 flex flex-col">
+
+    <!-- Header Minimalista -->
+    <header class="w-full border-b border-white/10 sticky top-0 z-40 bg-navy-950/90 backdrop-blur-md">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+        <a href="#" onclick="navigateTo('landing'); return false;" class="font-editorial text-xl sm:text-2xl font-bold tracking-tight text-white">
+          Barber World<span class="text-cyan-electric">.</span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-8 text-xs font-medium tracking-wide text-slate-300">
+          <a href="#inicio" class="hover:text-white transition">Início</a>
+          <a href="#sobre" class="hover:text-white transition">Sistema</a>
+          <a href="#recursos" class="hover:text-white transition">Recursos</a>
+          <a href="#preco" class="hover:text-white transition">Assinatura</a>
+        </nav>
+
+        <div class="flex items-center gap-3">
+          <button onclick="openAuthView()" class="px-4 py-2 rounded-full editorial-border hover:border-cyan-electric text-xs font-editorial font-semibold text-white transition">
+            Entrar
+          </button>
+          <a href="https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W" target="_blank" rel="noopener noreferrer"
+            onclick="notifyPayPalRedirect()" class="pill-cta">
+            <span>Assinar 19,99€</span>
+            <span class="pill-cta-circle">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M7 7h10v10"/></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- HERO SECTION ASSIMÉTRICO -->
+    <section id="inicio" class="relative max-w-6xl w-full mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-24 sm:pb-32">
+      <!-- Elemento 3D Vidro Translúcido -->
+      <div aria-hidden="true" class="hidden sm:flex items-center justify-center w-44 h-44 lg:w-56 lg:h-56 rounded-[2.2rem] glass-prism animate-float-1 absolute top-10 right-8 lg:right-20 pointer-events-none z-0">
+        <div class="w-24 h-24 lg:w-32 lg:h-32 rounded-2xl glass-prism-inner"></div>
+      </div>
+
+      <!-- Tipografia Display Escalonada -->
+      <div class="relative z-10 max-w-4xl">
+        <h1 class="font-editorial font-normal uppercase text-4xl sm:text-6xl lg:text-[4.6rem] leading-[1.03] tracking-tight text-white">
+          <span class="block sm:pl-16 lg:pl-24">O SISTEMA</span>
+          <span class="block sm:pl-32 lg:pl-48 text-cyan-soft">DE AGENDA</span>
+          <span class="block">PARA</span>
+          <span class="block sm:pl-40 lg:pl-64">BARBEARIAS</span>
+        </h1>
+      </div>
+
+      <!-- Bloco Editorial Alinhado à Direita -->
+      <div class="relative z-10 mt-10 sm:mt-12 grid sm:grid-cols-12">
+        <div class="sm:col-start-7 sm:col-span-6 lg:col-start-7 lg:col-span-5 space-y-6">
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Transforme a forma como os seus clientes marcam horário. Um link exclusivo para a sua barbearia funcionar 24 horas por dia, sem mensagens manuais no WhatsApp e sem comissões por corte.
+          </p>
+
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center gap-4">
+              <a href="https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W" target="_blank" rel="noopener noreferrer"
+                onclick="notifyPayPalRedirect()" class="pill-cta">
+                <span>Assinar Agora — 19,99€/mês</span>
+                <span class="pill-cta-circle">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M7 7h10v10"/></svg>
+                </span>
+              </a>
+            </div>
+            <p class="text-[11px] text-cyan-soft/90 leading-relaxed">
+              Acesso exclusivo para assinantes: após a confirmação do pagamento no PayPal, os seus dados oficiais de entrada são enviados diretamente pelo administrador.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO SOBRE & NÚMEROS MINIMALISTAS -->
+    <section id="sobre" class="relative max-w-6xl w-full mx-auto px-5 sm:px-8 py-20 border-t border-white/10">
+      <div class="grid lg:grid-cols-12 gap-12 items-start">
+        <!-- Coluna Esquerda: Texto Sobre -->
+        <div class="lg:col-span-5 space-y-5">
+          <h2 class="font-editorial text-2xl sm:text-3xl font-medium uppercase tracking-tight text-white">
+            SOBRE O SISTEMA
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            O Barber World foi desenhado especificamente para barbearias modernas que valorizam o tempo na cadeira. Ative a sua assinatura mensal, receba as suas credenciais verificadas e partilhe o seu link oficial no Instagram e no Google Maps.
+          </p>
+          <button onclick="openAuthView()" class="inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-cyan-soft transition">
+            <span>Já sou assinante — Entrar no painel</span>
+            <span class="w-5 h-5 rounded-full bg-white text-navy-950 inline-flex items-center justify-center">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </span>
+          </button>
+        </div>
+
+        <!-- Coluna Direita: Métricas Limpas -->
+        <div class="lg:col-span-7 relative">
+          <div class="grid grid-cols-3 gap-4 sm:gap-8 lg:pl-8">
+            <div>
+              <p class="font-editorial text-3xl sm:text-5xl font-normal text-white">19,99<span class="text-cyan-electric">€</span></p>
+              <p class="text-[11px] sm:text-xs text-slate-400 mt-1.5">Mensalidade fixa</p>
+            </div>
+            <div>
+              <p class="font-editorial text-3xl sm:text-5xl font-normal text-white">0<span class="text-cyan-electric">%</span></p>
+              <p class="text-[11px] sm:text-xs text-slate-400 mt-1.5">Comissão por corte</p>
+            </div>
+            <div>
+              <p class="font-editorial text-3xl sm:text-5xl font-normal text-white">24<span class="text-cyan-electric">/7</span></p>
+              <p class="text-[11px] sm:text-xs text-slate-400 mt-1.5">Agenda online</p>
+            </div>
+          </div>
+
+          <!-- Elemento 3D Vidro Flutuante -->
+          <div aria-hidden="true" class="hidden sm:flex items-center justify-center w-24 h-24 rounded-2xl glass-prism animate-float-2 mt-6 ml-24 pointer-events-none">
+            <div class="w-12 h-12 rounded-xl glass-prism-inner"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prisma 3D à direita -->
+      <div aria-hidden="true" class="hidden lg:flex items-center justify-center w-44 h-44 rounded-[2rem] glass-prism animate-float-1 absolute -bottom-16 right-4 pointer-events-none">
+        <div class="w-24 h-24 rounded-2xl glass-prism-inner"></div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO RECURSOS (BENTO GRID ASSIMÉTRICO COM CARDS NUMERADOS 01 - 04) -->
+    <section id="recursos" class="relative max-w-6xl w-full mx-auto px-5 sm:px-8 py-24">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-12">
+        <div class="max-w-md">
+          <h2 class="font-editorial text-2xl sm:text-3xl font-medium uppercase tracking-tight text-white">
+            NOSSOS RECURSOS
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+            Tudo o que a sua barbearia precisa para organizar horários, equipa e clientes num único lugar.
+          </p>
+        </div>
+
+        <a href="https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W" target="_blank" rel="noopener noreferrer"
+          onclick="notifyPayPalRedirect()" class="pill-cta self-start sm:self-auto">
+          <span>Assinar via PayPal</span>
+          <span class="pill-cta-circle">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M7 7h10v10"/></svg>
+          </span>
+        </a>
+      </div>
+
+      <!-- Grid Assimétrico -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <!-- Card 01 -->
+        <div class="md:col-span-5 editorial-border bg-navy-900/40 rounded-3xl p-7 sm:p-8 flex flex-col justify-between min-h-[250px] hover:border-cyan-electric/60 transition">
+          <div class="w-9 h-9 rounded-full bg-white text-navy-950 font-editorial font-bold text-xs flex items-center justify-center">
+            01
+          </div>
+          <div class="mt-12">
+            <h3 class="font-editorial text-base sm:text-lg font-semibold uppercase tracking-wide text-white">
+              LINK EXCLUSIVO DE AGENDA
+            </h3>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+              Receba o seu endereço direto para colocar na bio do Instagram e no perfil do Google Maps.
+            </p>
+          </div>
+        </div>
+
+        <!-- Card 02 (Largo) -->
+        <div class="md:col-span-7 editorial-border bg-navy-900/40 rounded-3xl p-7 sm:p-8 flex flex-col justify-between min-h-[250px] hover:border-cyan-electric/60 transition">
+          <div class="w-9 h-9 rounded-full bg-white text-navy-950 font-editorial font-bold text-xs flex items-center justify-center">
+            02
+          </div>
+          <div class="mt-12 max-w-md">
+            <h3 class="font-editorial text-base sm:text-lg font-semibold uppercase tracking-wide text-white">
+              GESTÃO DE BARBEIROS E HORÁRIOS
+            </h3>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+              Cadastre cada profissional da equipa, defina os preços dos serviços em Euro (€) e bloqueie horários de almoço automaticamente.
+            </p>
+          </div>
+        </div>
+
+        <!-- Card 03 (Invertido Branco Puro — Destaque) -->
+        <div class="md:col-span-4 bg-white text-navy-950 rounded-3xl p-7 sm:p-8 flex flex-col justify-between min-h-[230px] shadow-2xl">
+          <div class="w-9 h-9 rounded-full bg-navy-950 text-white font-editorial font-bold text-xs flex items-center justify-center">
+            03
+          </div>
+          <div class="mt-10">
+            <h3 class="font-editorial text-base sm:text-lg font-bold uppercase tracking-wide text-navy-950">
+              ZERO CONFLITOS DE HORÁRIO
+            </h3>
+            <p class="text-xs text-navy-800 mt-2 leading-relaxed">
+              Assim que um cliente reserva um horário, a vaga desaparece da agenda em tempo real para evitar marcações duplicadas.
+            </p>
+          </div>
+        </div>
+
+        <!-- Card 04 -->
+        <div class="md:col-span-4 editorial-border bg-navy-900/40 rounded-3xl p-7 sm:p-8 flex flex-col justify-between min-h-[230px] hover:border-cyan-electric/60 transition">
+          <div class="w-9 h-9 rounded-full bg-white text-navy-950 font-editorial font-bold text-xs flex items-center justify-center">
+            04
+          </div>
+          <div class="mt-10">
+            <h3 class="font-editorial text-base sm:text-lg font-semibold uppercase tracking-wide text-white">
+              PAINEL FINANCEIRO DIÁRIO
+            </h3>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+              Acompanhe todos os cortes marcados no dia e veja a previsão exata de faturação em Euro (€).
+            </p>
+          </div>
+        </div>
+
+        <!-- Card 05 (Elemento Escultórico de Vidro Translúcido) -->
+        <div class="md:col-span-4 editorial-border bg-navy-900/20 rounded-3xl p-7 flex items-center justify-center min-h-[230px] relative overflow-hidden">
+          <div class="w-36 h-24 rounded-full glass-prism animate-float-2 flex items-center justify-center">
+            <div class="w-20 h-11 rounded-full glass-prism-inner"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO OFERTA FINAL -->
+    <section id="preco" class="relative max-w-6xl w-full mx-auto px-5 sm:px-8 py-24 border-t border-white/10">
+      <div class="relative max-w-2xl mx-auto text-center">
+        <!-- Anel translúcido por trás do título -->
+        <div aria-hidden="true" class="w-56 h-16 rounded-full glass-prism mx-auto -mb-10 opacity-80 pointer-events-none"></div>
+
+        <h2 class="relative z-10 font-editorial font-normal uppercase text-3xl sm:text-5xl leading-[1.08] tracking-tight text-white">
+          <span class="block">ASSINATURA MENSAL</span>
+          <span class="block sm:pl-14 text-cyan-soft">POR APENAS €19,99</span>
+        </h2>
+
+        <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto mt-6 leading-relaxed">
+          Conclua o pagamento seguro pelo PayPal. Assim que a transação for validada pela administração, receberá o seu e-mail e senha exclusivos para aceder ao sistema.
+        </p>
+
+        <div class="mt-8 flex justify-center">
+          <a href="https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W" target="_blank" rel="noopener noreferrer"
+            onclick="notifyPayPalRedirect()" class="pill-cta">
+            <span>Assinar Agora — 19,99€/mês</span>
+            <span class="pill-cta-circle">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M7 7h10v10"/></svg>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Minimalista com Acesso Discreto do Administrador -->
+    <footer class="mt-auto border-t border-white/10 py-8 px-5 sm:px-8">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+        <span class="font-editorial text-white font-semibold">Barber World<span class="text-cyan-electric">.</span></span>
+        <div class="flex items-center gap-6">
+          <span>© 2026 Barber World. Todos os direitos reservados.</span>
+          <button onclick="openAdminAuthModal()" class="text-[11px] text-slate-500 hover:text-cyan-soft transition">
+            Acesso Admin
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 2. LOGIN ESTRITO (SEM AUTO-CADASTRO, SEM GOOGLE, SEM BYPASS)            -->
+  <!-- ======================================================================= -->
+  <div id="view-auth" class="app-view hidden flex-1 flex flex-col justify-center px-5 py-12 relative">
+    <div class="max-w-md w-full mx-auto">
+      <div class="flex items-center justify-between mb-8">
+        <button onclick="navigateTo('landing')" class="inline-flex items-center gap-2 text-xs text-slate-300 hover:text-white transition">
+          <span>← Voltar ao início</span>
+        </button>
+        <button onclick="openAdminAuthModal()" class="text-[11px] text-slate-500 hover:text-cyan-soft transition">
+          Acesso Admin
+        </button>
+      </div>
+
+      <div class="mb-8">
+        <span class="font-editorial text-xl font-bold text-white">Barber World<span class="text-cyan-electric">.</span></span>
+        <h1 class="font-editorial text-3xl sm:text-4xl uppercase font-medium text-white mt-3">
+          ENTRAR NO SISTEMA
+        </h1>
+        <p class="text-xs text-slate-300 mt-1.5">
+          Insira as credenciais oficiais fornecidas após a confirmação da sua assinatura.
+        </p>
+      </div>
+
+      <div class="editorial-border bg-navy-900/60 backdrop-blur-xl rounded-3xl p-6 sm:p-8 space-y-6">
+        <form onsubmit="handleStrictBarberLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">E-mail Autorizado</label>
+            <input type="email" id="input-email" required placeholder="seuemail@barbearia.pt"
+              class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 focus:border-cyan-electric outline-none text-sm text-white" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">Senha de Acesso</label>
+            <input type="password" id="input-password" required placeholder="••••••••"
+              class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 focus:border-cyan-electric outline-none text-sm text-white" />
+          </div>
+
+          <div id="login-error-banner" class="hidden p-3.5 rounded-2xl bg-rose-500/15 border border-rose-400/40 text-xs text-rose-200 leading-relaxed"></div>
+
+          <button type="submit"
+            class="w-full py-3.5 rounded-full bg-white hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-sm transition mt-2">
+            Entrar no Painel →
+          </button>
+        </form>
+
+        <div class="pt-4 border-t border-white/10 text-center space-y-2">
+          <a href="https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W" target="_blank" rel="noopener noreferrer"
+            onclick="notifyPayPalRedirect()"
+            class="inline-block text-xs text-cyan-soft hover:text-white underline transition">
+            Ainda não tem acesso? Assinar via PayPal (19,99€/mês)
+          </a>
+          <p class="text-[11px] text-slate-400">
+            Conta demo para teste: <span class="text-slate-300 font-mono">imperio@barberworld.com</span> / <span class="text-slate-300 font-mono">123456</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 3. MODAL DE LOGIN DO ADMINISTRADOR MESTRE                               -->
+  <!-- ======================================================================= -->
+  <div id="admin-auth-modal" class="hidden fixed inset-0 z-50 bg-navy-950/90 backdrop-blur-md flex items-center justify-center p-5">
+    <div class="max-w-md w-full editorial-border-cyan bg-navy-900 rounded-3xl p-6 sm:p-8 space-y-6 relative">
+      <div class="flex items-start justify-between">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full bg-cyan-electric/20 text-cyan-soft text-[10px] font-editorial font-bold uppercase">
+            Área Restrita
+          </span>
+          <h2 class="font-editorial text-2xl uppercase font-bold text-white mt-2">Administração Mestre</h2>
+        </div>
+        <button onclick="closeAdminAuthModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+      </div>
+
+      <form onsubmit="handleAdminMasterLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">E-mail do Administrador</label>
+          <input type="email" id="admin-email-input" required placeholder="admin@barberworld.com"
+            class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 focus:border-cyan-electric outline-none text-sm text-white" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">Senha Mestra</label>
+          <input type="password" id="admin-pass-input" required placeholder="••••••••"
+            class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 focus:border-cyan-electric outline-none text-sm text-white" />
+        </div>
+
+        <p id="admin-login-error" class="hidden text-xs text-rose-300"></p>
+
+        <button type="submit" class="w-full py-3.5 rounded-full bg-cyan-electric hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-sm transition">
+          Aceder ao Controlo de Assinantes
+        </button>
+      </form>
+
+      <div class="p-3 rounded-2xl bg-navy-950/80 border border-white/10 text-[11px] text-slate-300">
+        Credenciais mestre para acesso imediato:<br/>
+        <span class="font-mono text-cyan-soft">admin@barberworld.com</span> &nbsp;|&nbsp; Senha: <span class="font-mono text-cyan-soft">admin2026</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 4. PAINEL MESTRE DO ADMINISTRADOR (AUTORIZAR PAGANTES & GERAR LOGINS)   -->
+  <!-- ======================================================================= -->
+  <div id="view-admin-master" class="app-view hidden flex-1 flex flex-col">
+    <header class="border-b border-white/10 bg-navy-950/90 backdrop-blur-md sticky top-0 z-40">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-editorial text-xl font-bold text-white">Barber World<span class="text-cyan-electric">.</span></span>
+            <span class="px-2.5 py-0.5 rounded-full bg-white text-navy-950 font-editorial text-[10px] font-bold uppercase">Admin Mestre</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Autorização manual de barbearias após pagamento no PayPal</p>
+        </div>
+
+        <button onclick="logoutAdminMaster()" class="px-4 py-2 rounded-full editorial-border text-xs text-slate-300 hover:text-white transition">
+          Sair do Admin
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 flex-1 space-y-8">
+      <!-- Métricas do SaaS -->
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div class="editorial-border bg-navy-900/40 rounded-3xl p-6">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400">Barbearias Ativas</span>
+          <p id="admin-stat-active" class="font-editorial text-4xl font-semibold text-white mt-2">0</p>
+        </div>
+        <div class="editorial-border bg-navy-900/40 rounded-3xl p-6">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400">Receita Mensal Recorrente</span>
+          <p id="admin-stat-mrr" class="font-editorial text-4xl font-semibold text-cyan-electric mt-2">0,00€</p>
+        </div>
+        <div class="bg-white text-navy-950 rounded-3xl p-6 flex flex-col justify-between">
+          <span class="text-[11px] uppercase tracking-wider text-navy-800 font-semibold">Link Oficial de Cobrança</span>
+          <a href="https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W" target="_blank" rel="noopener noreferrer"
+            class="mt-3 font-editorial font-bold text-sm underline hover:text-cyan-electric transition">
+            Abrir PayPal Checkout →
+          </a>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-12 gap-6">
+        <!-- Formulário para Autorizar Novo Cliente Pagante -->
+        <div class="lg:col-span-5 editorial-border-cyan bg-navy-900/50 rounded-3xl p-6 sm:p-8 h-fit">
+          <span class="px-2.5 py-0.5 rounded-full bg-cyan-electric/20 text-cyan-soft text-[10px] font-editorial font-bold uppercase">
+            Novo Assinante Confirmado
+          </span>
+          <h2 class="font-editorial text-xl uppercase font-bold text-white mt-3 mb-5">
+            Autorizar & Gerar Acesso
+          </h2>
+
+          <form onsubmit="createAuthorizedBarber(event)" class="space-y-4">
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">Nome da Barbearia</label>
+              <input type="text" id="new-brb-shop" required placeholder="Ex: Barbearia Lisboa Prime"
+                oninput="previewNewBarberSlug()"
+                class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 focus:border-cyan-electric outline-none text-sm text-white" />
+              <p class="text-[11px] text-slate-400 mt-1">
+                Link gerado: <span id="new-brb-slug-preview" class="font-mono text-cyan-soft">?shop=nova-barbearia</span>
+              </p>
+            </div>
+
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">E-mail de Acesso do Barbeiro</label>
+              <input type="email" id="new-brb-email" required placeholder="cliente@barbearia.pt"
+                class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 focus:border-cyan-electric outline-none text-sm text-white" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">Senha Provisória</label>
+              <div class="flex gap-2">
+                <input type="text" id="new-brb-pass" required placeholder="Ex: barber2026"
+                  class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 focus:border-cyan-electric outline-none font-mono text-sm text-white" />
+                <button type="button" onclick="generateRandomPass()"
+                  class="px-3.5 rounded-2xl editorial-border hover:border-cyan-electric text-xs font-editorial text-cyan-soft shrink-0">
+                  Gerar
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-full bg-white hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-xs uppercase transition mt-2">
+              Autorizar Barbearia & Criar Conta
+            </button>
+          </form>
+        </div>
+
+        <!-- Lista de Barbearias Autorizadas -->
+        <div class="lg:col-span-7 editorial-border bg-navy-900/30 rounded-3xl p-6 sm:p-8">
+          <div class="flex items-center justify-between pb-4 mb-5 border-b border-white/10">
+            <h2 class="font-editorial text-xl uppercase font-medium text-white">Barbearias Autorizadas</h2>
+            <span class="text-xs text-slate-400">Controle de status e credenciais</span>
+          </div>
+
+          <div id="admin-tenants-list" class="space-y-4"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 5. PAINEL DA BARBEARIA (APENAS PARA CONTAS AUTORIZADAS E ATIVAS)        -->
+  <!-- ======================================================================= -->
+  <div id="view-dashboard" class="app-view hidden flex-1 flex flex-col">
+    <!-- Header do Painel -->
+    <header class="border-b border-white/10 bg-navy-950/90 backdrop-blur-md sticky top-0 z-40">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5">
+            <span id="dash-shop-title" class="font-editorial text-lg sm:text-xl font-bold text-white truncate">Minha Barbearia</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-cyan-electric/20 text-cyan-soft text-[10px] font-semibold uppercase">Ativa</span>
+          </div>
+          <p id="dash-user-email" class="text-[11px] text-slate-400 truncate">dono@barbearia.pt</p>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <button onclick="openPublicClientView(true)" class="pill-cta">
+            <span>Página do Cliente</span>
+            <span class="pill-cta-circle">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M7 7h10v10"/></svg>
+            </span>
+          </button>
+          <button onclick="logoutBarber()" class="px-4 py-2 rounded-full editorial-border text-xs text-slate-300 hover:text-white transition">
+            Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 flex-1">
+      <!-- Navegação de Abas -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-8">
+        <button onclick="switchDashboardTab('agenda')" data-dtab="agenda"
+          class="dtab-btn px-5 py-2.5 rounded-full font-editorial text-xs font-semibold bg-white text-navy-950 transition whitespace-nowrap">
+          01. Agenda
+        </button>
+        <button onclick="switchDashboardTab('services')" data-dtab="services"
+          class="dtab-btn px-5 py-2.5 rounded-full font-editorial text-xs font-semibold editorial-border text-slate-300 hover:text-white transition whitespace-nowrap">
+          02. Serviços (€)
+        </button>
+        <button onclick="switchDashboardTab('barbers')" data-dtab="barbers"
+          class="dtab-btn px-5 py-2.5 rounded-full font-editorial text-xs font-semibold editorial-border text-slate-300 hover:text-white transition whitespace-nowrap">
+          03. Equipa & Horários
+        </button>
+        <button onclick="switchDashboardTab('link')" data-dtab="link"
+          class="dtab-btn px-5 py-2.5 rounded-full font-editorial text-xs font-semibold editorial-border text-slate-300 hover:text-white transition whitespace-nowrap">
+          04. Link & Perfil
+        </button>
+      </div>
+
+      <!-- ABA 01: AGENDA -->
+      <section id="dpanel-agenda" class="dpanel space-y-6">
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div class="editorial-border bg-navy-900/40 rounded-3xl p-6">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400">Marcações do Dia</span>
+            <p id="stat-count" class="font-editorial text-4xl font-semibold text-white mt-2">0</p>
+          </div>
+          <div class="editorial-border bg-navy-900/40 rounded-3xl p-6">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400">Previsão do Dia</span>
+            <p id="stat-revenue" class="font-editorial text-4xl font-semibold text-cyan-electric mt-2">0,00€</p>
+          </div>
+          <div class="bg-white text-navy-950 rounded-3xl p-6 flex flex-col justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-navy-800 font-semibold">Partilhar Link</span>
+            <button onclick="copyPublicLink()" class="mt-3 text-left font-editorial font-bold text-sm underline hover:text-cyan-electric transition">
+              Copiar link para Instagram →
+            </button>
+          </div>
+        </div>
+
+        <div class="editorial-border bg-navy-900/30 rounded-3xl p-6 sm:p-8">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-5 border-b border-white/10">
+            <h2 class="font-editorial text-xl uppercase font-medium text-white">Clientes Agendados</h2>
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-slate-400">Data:</label>
+              <input type="date" id="dash-filter-date" onchange="renderAgendaList()"
+                class="px-3.5 py-2 rounded-full bg-navy-950 border border-white/20 text-xs text-white outline-none focus:border-cyan-electric" />
+            </div>
+          </div>
+
+          <div id="agenda-list-container" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ABA 02: SERVIÇOS -->
+      <section id="dpanel-services" class="dpanel hidden grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 editorial-border bg-navy-900/40 rounded-3xl p-6 sm:p-7 h-fit">
+          <h3 class="font-editorial text-lg uppercase font-medium text-white mb-4">Novo Serviço</h3>
+          <form onsubmit="addNewService(event)" class="space-y-4">
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 mb-1">Nome do Serviço</label>
+              <input type="text" id="srv-name" required placeholder="Ex: Corte Degradê"
+                class="w-full px-4 py-2.5 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none focus:border-cyan-electric" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] uppercase text-slate-400 mb-1">Preço (€)</label>
+                <input type="number" step="0.50" min="1" id="srv-price" required placeholder="15.00"
+                  class="w-full px-4 py-2.5 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none focus:border-cyan-electric" />
+              </div>
+              <div>
+                <label class="block text-[11px] uppercase text-slate-400 mb-1">Duração</label>
+                <select id="srv-duration" class="w-full px-4 py-2.5 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none">
+                  <option value="30">30 min</option>
+                  <option value="45">45 min</option>
+                  <option value="60">60 min</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-full bg-white hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-xs uppercase transition">
+              Adicionar Serviço
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-8 editorial-border bg-navy-900/30 rounded-3xl p-6 sm:p-7">
+          <h3 class="font-editorial text-lg uppercase font-medium text-white mb-4">Catálogo Ativo</h3>
+          <div id="services-list-container" class="grid sm:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- ABA 03: EQUIPA & HORÁRIOS -->
+      <section id="dpanel-barbers" class="dpanel hidden grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 space-y-6">
+          <div class="editorial-border bg-navy-900/40 rounded-3xl p-6">
+            <h3 class="font-editorial text-lg uppercase font-medium text-white mb-4">Adicionar Barbeiro</h3>
+            <form onsubmit="addNewBarber(event)" class="space-y-3">
+              <input type="text" id="brb-name" required placeholder="Nome do Barbeiro"
+                class="w-full px-4 py-2.5 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none focus:border-cyan-electric" />
+              <input type="text" id="brb-role" required placeholder="Especialidade (Ex: Fade & Barba)"
+                class="w-full px-4 py-2.5 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none focus:border-cyan-electric" />
+              <button type="submit" class="w-full py-3 rounded-full bg-white hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-xs uppercase transition">
+                Guardar Barbeiro
+              </button>
+            </form>
+          </div>
+
+          <div class="editorial-border bg-navy-900/40 rounded-3xl p-6">
+            <h3 class="font-editorial text-lg uppercase font-medium text-white mb-4">Horário de Funcionamento</h3>
+            <form onsubmit="saveOperatingHours(event)" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] uppercase text-slate-400 mb-1">Abertura</label>
+                  <input type="time" id="set-open" required class="w-full px-3 py-2 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] uppercase text-slate-400 mb-1">Fecho</label>
+                  <input type="time" id="set-close" required class="w-full px-3 py-2 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] uppercase text-slate-400 mb-1">Pausa de Almoço</label>
+                <select id="set-lunch" class="w-full px-3 py-2.5 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white">
+                  <option value="13:00">13:00 - 14:00</option>
+                  <option value="12:00">12:00 - 13:00</option>
+                  <option value="none">Sem pausa</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full py-3 rounded-full bg-cyan-electric text-navy-950 font-editorial font-bold text-xs uppercase transition">
+                Atualizar Horários
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 editorial-border bg-navy-900/30 rounded-3xl p-6 h-fit">
+          <h3 class="font-editorial text-lg uppercase font-medium text-white mb-4">Equipa Registada</h3>
+          <div id="barbers-list-container" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ABA 04: LINK & PERFIL -->
+      <section id="dpanel-link" class="dpanel hidden grid md:grid-cols-2 gap-6">
+        <div class="editorial-border bg-navy-900/40 rounded-3xl p-6 sm:p-8 space-y-5">
+          <h3 class="font-editorial text-lg uppercase font-medium text-white">Identidade da Barbearia</h3>
+          <form onsubmit="saveShopIdentity(event)" class="space-y-4">
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 mb-1">Nome da Barbearia</label>
+              <input type="text" id="set-shop-name" required
+                class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none focus:border-cyan-electric" />
+            </div>
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 mb-1">Identificador do Link</label>
+              <input type="text" id="set-shop-slug" required
+                class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 font-mono text-sm text-cyan-soft outline-none focus:border-cyan-electric" />
+            </div>
+            <button type="submit" class="py-3 px-6 rounded-full bg-white hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-xs uppercase transition">
+              Guardar Alterações
+            </button>
+          </form>
+
+          <div class="pt-5 border-t border-white/10">
+            <label class="block text-[11px] uppercase text-slate-400 mb-2">Link para Bio do Instagram / Google Maps</label>
+            <div class="flex items-center gap-2 p-2.5 rounded-2xl bg-navy-950 border border-white/15">
+              <input type="text" id="display-share-url" readonly class="bg-transparent font-mono text-xs text-slate-200 flex-1 px-2 outline-none" />
+              <button type="button" onclick="copyPublicLink()" class="px-4 py-2 rounded-full bg-cyan-electric text-navy-950 font-editorial font-bold text-xs">
+                Copiar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white text-navy-950 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-navy-950 text-white font-editorial text-[10px] font-bold uppercase">
+              Subscrição Autorizada
+            </span>
+            <h3 class="font-editorial text-2xl uppercase font-bold mt-4">Barber World Pro</h3>
+            <p class="font-editorial text-4xl font-bold mt-2">19,99€ <span class="text-xs font-normal text-navy-800">/ mês</span></p>
+            <p class="text-xs text-navy-800 mt-4 leading-relaxed">
+              A sua barbearia tem acesso ilimitado a agendamentos online, gestão de barbeiros e página exclusiva para clientes sem taxas adicionais.
+            </p>
+          </div>
+          <div class="pt-6 mt-6 border-t border-navy-950/10 flex items-center justify-between text-xs font-semibold">
+            <span>Gestão via PayPal</span>
+            <a href="https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W" target="_blank" rel="noopener noreferrer" class="underline hover:text-cyan-electric">
+              Portal PayPal →
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 6. PÁGINA PÚBLICA DE AGENDAMENTO PARA O CLIENTE FINAL                   -->
+  <!-- ======================================================================= -->
+  <div id="view-public" class="app-view hidden flex-1 px-5 py-8 sm:py-12">
+    <div class="max-w-xl mx-auto">
+      <!-- Barra discreta apenas quando o dono está a pré-visualizar -->
+      <div id="preview-owner-bar" class="hidden mb-6 flex items-center justify-between px-4 py-2.5 rounded-full editorial-border bg-navy-900/70">
+        <span class="text-xs text-cyan-soft">Modo pré-visualização do cliente</span>
+        <button onclick="navigateTo('dashboard')" class="text-xs font-editorial font-bold text-white hover:text-cyan-soft">
+          ← Voltar ao Painel
+        </button>
+      </div>
+
+      <!-- Cabeçalho da Barbearia -->
+      <div class="mb-8">
+        <span class="text-[11px] uppercase tracking-widest text-cyan-soft">Agendamento Online</span>
+        <h1 id="pub-title" class="font-editorial text-3xl sm:text-5xl uppercase font-medium text-white mt-1">
+          BARBEARIA
+        </h1>
+        <p id="pub-hours" class="text-xs text-slate-300 mt-2">Horário: 09:00 às 19:00</p>
+      </div>
+
+      <!-- Formulário Editorial de Agendamento -->
+      <div id="pub-form-container" class="editorial-border bg-navy-900/50 rounded-3xl p-6 sm:p-8 space-y-7">
+        <!-- 01. Serviço -->
+        <div>
+          <label class="block font-editorial text-xs uppercase tracking-wider text-cyan-soft mb-3">
+            01. Selecione o Serviço
+          </label>
+          <div id="pub-services" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 02. Barbeiro -->
+        <div>
+          <label class="block font-editorial text-xs uppercase tracking-wider text-cyan-soft mb-3">
+            02. Selecione o Profissional
+          </label>
+          <div id="pub-barbers" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- 03. Data e Hora -->
+        <div>
+          <label class="block font-editorial text-xs uppercase tracking-wider text-cyan-soft mb-3">
+            03. Data e Horário Livre
+          </label>
+          <input type="date" id="pub-date" onchange="renderPublicSlots()"
+            class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/20 text-sm text-white mb-3 outline-none focus:border-cyan-electric" />
+          <div id="pub-slots" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- 04. Cliente -->
+        <form onsubmit="confirmClientAppointment(event)" class="space-y-4 pt-4 border-t border-white/10">
+          <label class="block font-editorial text-xs uppercase tracking-wider text-cyan-soft">
+            04. Os Seus Dados
+          </label>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <input type="text" id="pub-client-name" required placeholder="O seu nome"
+              class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none focus:border-cyan-electric" />
+            <input type="tel" id="pub-client-phone" required placeholder="WhatsApp / Telemóvel"
+              class="w-full px-4 py-3 rounded-2xl bg-navy-950 border border-white/15 text-sm text-white outline-none focus:border-cyan-electric" />
+          </div>
+
+          <button type="submit" class="w-full py-4 rounded-full bg-white hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-sm uppercase transition mt-2">
+            Confirmar Marcação →
+          </button>
+        </form>
+      </div>
+
+      <!-- Confirmação -->
+      <div id="pub-success-container" class="hidden bg-white text-navy-950 rounded-3xl p-8 space-y-6">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-navy-950 text-white font-editorial text-[10px] font-bold uppercase">
+            Confirmado
+          </span>
+          <h2 class="font-editorial text-3xl uppercase font-bold mt-3">Horário Reservado</h2>
+          <p class="text-xs text-navy-800 mt-1">A sua marcação foi registada na agenda da barbearia.</p>
+        </div>
+
+        <div id="pub-receipt" class="space-y-2.5 text-xs sm:text-sm border-y border-navy-950/10 py-4"></div>
+
+        <button onclick="resetPublicForm()" class="w-full py-3.5 rounded-full bg-navy-950 text-white font-editorial font-semibold text-xs uppercase hover:bg-navy-800 transition">
+          Fazer Nova Marcação
+        </button>
+      </div>
+
+      <p class="text-center text-[11px] text-slate-400 mt-8">
+        Powered by <span class="text-white font-editorial font-semibold">Barber World.</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- LÓGICA DE AUTORIZAÇÃO CONTROLADA PELO ADMINISTRADOR + LOCALSTORAGE      -->
+  <!-- ======================================================================= -->
+  <script>
+    const STORAGE_KEY = 'barber_world_controlled_saas_v2';
+    const PAYPAL_OFFICIAL_URL = 'https://www.paypal.com/ncp/payment/NEHXP59EGQJ3W';
+    const ADMIN_MASTER_EMAIL = 'admin@barberworld.com';
+    const ADMIN_MASTER_PASS = 'admin2026';
+
+    function todayISO() {
+      const d = new Date();
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+    }
+
+    function formatEuro(amount) {
+      return Number(amount || 0).toFixed(2).replace('.', ',') + '€';
+    }
+
+    function toSlug(str) {
+      return (str || 'nova-barbearia')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '') || 'nova-barbearia';
+    }
+
+    // Estado Multi-Barbearia autorizado manualmente pelo Administrador
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+
+      return {
+        activeBarberId: null,
+        isAdminAuthenticated: false,
+        barbershops: [
+          {
+            id: 'tenant-imperio',
+            email: 'imperio@barberworld.com',
+            password: '123456',
+            active: true,
+            createdAt: todayISO(),
+            shop: {
+              name: 'Barbearia Império Azul',
+              slug: 'barbearia-imperio-azul',
+              openTime: '09:00',
+              closeTime: '19:00',
+              lunchHour: '13:00',
+              services: [
+                { id: 's1', name: 'Corte Degradê', price: 15.00, duration: 30 },
+                { id: 's2', name: 'Barba Completa', price: 10.00, duration: 30 },
+                { id: 's3', name: 'Corte + Barba', price: 22.00, duration: 45 }
+              ],
+              barbers: [
+                { id: 'b1', name: 'Rafael Silva', role: 'Master Barber' },
+                { id: 'b2', name: 'Tiago Mendes', role: 'Fade & Navalha' }
+              ]
+            },
+            appointments: [
+              {
+                id: 'apt-1',
+                date: todayISO(),
+                time: '10:00',
+                clientName: 'André Martins',
+                clientPhone: '+351 912 345 678',
+                serviceId: 's3',
+                serviceName: 'Corte + Barba',
+                price: 22.00,
+                barberId: 'b1',
+                barberName: 'Rafael Silva',
+                status: 'Confirmado'
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    let appState = loadState();
+    let publicViewingTenantId = null;
+    let pubSelectedService = null;
+    let pubSelectedBarber = null;
+    let pubSelectedTime = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    function getCurrentBarberTenant() {
+      if (!appState.activeBarberId) return null;
+      return appState.barbershops.find(t => t.id === appState.activeBarberId) || null;
+    }
+
+    function showToast(message) {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      el.className = 'bg-white text-navy-950 font-editorial font-semibold text-xs px-4 py-3 rounded-full shadow-2xl border border-cyan-electric pointer-events-auto transition-opacity duration-300';
+      el.textContent = message;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function copyTextFallback(text) {
+      const input = document.createElement('textarea');
+      input.value = text;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+
+    function navigateTo(viewName) {
+      document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function notifyPayPalRedirect() {
+      showToast('A abrir checkout oficial PayPal (19,99€/mês)...');
+    }
+
+    // =========================================================================
+    // 1. AUTENTICAÇÃO ESTRITA DO BARBEIRO (APENAS CONTAS AUTORIZADAS)
+    // =========================================================================
+    function openAuthView() {
+      const tenant = getCurrentBarberTenant();
+      if (tenant && tenant.active) {
+        openDashboard();
+        return;
+      }
+      document.getElementById('login-error-banner').classList.add('hidden');
+      navigateTo('auth');
+    }
+
+    function handleStrictBarberLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('input-email').value.trim().toLowerCase();
+      const password = document.getElementById('input-password').value;
+      const errorBanner = document.getElementById('login-error-banner');
+
+      const matched = appState.barbershops.find(
+        t => t.email.toLowerCase() === email && t.password === password
+      );
+
+      if (!matched) {
+        errorBanner.textContent = 'Credenciais não encontradas. O acesso ao Barber World é liberado exclusivamente após a confirmação do pagamento de 19,99€/mês.';
+        errorBanner.classList.remove('hidden');
+        return;
+      }
+
+      if (!matched.active) {
+        errorBanner.textContent = 'Esta conta encontra-se suspensa por falta de renovação da assinatura mensal. Regularize o pagamento para reativar.';
+        errorBanner.classList.remove('hidden');
+        return;
+      }
+
+      errorBanner.classList.add('hidden');
+      appState.activeBarberId = matched.id;
+      saveState();
+      showToast(`Bem-vindo, ${matched.shop.name}.`);
+      openDashboard();
+    }
+
+    function logoutBarber() {
+      appState.activeBarberId = null;
+      saveState();
+      showToast('Sessão encerrada.');
+      navigateTo('landing');
+    }
+
+    // =========================================================================
+    // 2. ADMINISTRAÇÃO MESTRE (VOCÊ AUTORIZA E GERA LOGINS APÓS PAGAMENTO)
+    // =========================================================================
+    function openAdminAuthModal() {
+      if (appState.isAdminAuthenticated) {
+        openAdminMasterPanel();
+        return;
+      }
+      document.getElementById('admin-login-error').classList.add('hidden');
+      document.getElementById('admin-auth-modal').classList.remove('hidden');
+    }
+
+    function closeAdminAuthModal() {
+      document.getElementById('admin-auth-modal').classList.add('hidden');
+    }
+
+    function handleAdminMasterLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('admin-email-input').value.trim().toLowerCase();
+      const pass = document.getElementById('admin-pass-input').value;
+      const err = document.getElementById('admin-login-error');
+
+      if (email === ADMIN_MASTER_EMAIL && pass === ADMIN_MASTER_PASS) {
+        appState.isAdminAuthenticated = true;
+        saveState();
+        closeAdminAuthModal();
+        showToast('Acesso Administrador confirmado.');
+        openAdminMasterPanel();
+      } else {
+        err.textContent = 'E-mail ou senha mestra incorretos.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    function logoutAdminMaster() {
+      appState.isAdminAuthenticated = false;
+      saveState();
+      showToast('Sessão de administrador encerrada.');
+      navigateTo('landing');
+    }
+
+    function openAdminMasterPanel() {
+      if (!appState.isAdminAuthenticated) {
+        openAdminAuthModal();
+        return;
+      }
+      renderAdminMasterList();
+      navigateTo('admin-master');
+    }
+
+    function previewNewBarberSlug() {
+      const val = document.getElementById('new-brb-shop').value;
+      document.getElementById('new-brb-slug-preview').textContent = `?shop=${toSlug(val)}`;
+    }
+
+    function generateRandomPass() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let pass = 'BW-';
+      for (let i = 0; i < 6; i++) {
+        pass += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      document.getElementById('new-brb-pass').value = pass;
+    }
+
+    function createAuthorizedBarber(e) {
+      e.preventDefault();
+      const shopName = document.getElementById('new-brb-shop').value.trim();
+      const email = document.getElementById('new-brb-email').value.trim().toLowerCase();
+      const password = document.getElementById('new-brb-pass').value.trim();
+
+      if (appState.barbershops.some(t => t.email.toLowerCase() === email)) {
+        showToast('Este e-mail já possui uma conta registada.');
+        return;
+      }
+
+      let baseSlug = toSlug(shopName);
+      if (appState.barbershops.some(t => t.shop.slug === baseSlug)) {
+        baseSlug += '-' + Math.floor(100 + Math.random() * 900);
+      }
+
+      const newTenant = {
+        id: 'tenant-' + Date.now(),
+        email,
+        password,
+        active: true,
+        createdAt: todayISO(),
+        shop: {
+          name: shopName,
+          slug: baseSlug,
+          openTime: '09:00',
+          closeTime: '19:00',
+          lunchHour: '13:00',
+          services: [
+            { id: 's1', name: 'Corte Masculino', price: 15.00, duration: 30 },
+            { id: 's2', name: 'Barba Tradicional', price: 10.00, duration: 30 },
+            { id: 's3', name: 'Corte + Barba', price: 22.00, duration: 45 }
+          ],
+          barbers: [
+            { id: 'b1', name: 'Barbeiro Principal', role: 'Especialista' }
+          ]
+        },
+        appointments: []
+      };
+
+      appState.barbershops.unshift(newTenant);
+      saveState();
+      e.target.reset();
+      previewNewBarberSlug();
+      renderAdminMasterList();
+      showToast(`Barbearia "${shopName}" autorizada com sucesso.`);
+    }
+
+    function toggleTenantStatus(tenantId) {
+      const tenant = appState.barbershops.find(t => t.id === tenantId);
+      if (!tenant) return;
+      tenant.active = !tenant.active;
+      if (!tenant.active && appState.activeBarberId === tenant.id) {
+        appState.activeBarberId = null;
+      }
+      saveState();
+      renderAdminMasterList();
+      showToast(tenant.active ? 'Acesso reativado.' : 'Acesso suspenso por falta de pagamento.');
+    }
+
+    function copyTenantCredentials(tenantId) {
+      const tenant = appState.barbershops.find(t => t.id === tenantId);
+      if (!tenant) return;
+
+      const loginUrl = window.location.origin + window.location.pathname;
+      const publicBookingUrl = `${loginUrl}?shop=${encodeURIComponent(tenant.shop.slug)}`;
+      const message =
+`Olá! O seu acesso ao *Barber World* para a *${tenant.shop.name}* foi ativado com sucesso.
+
+🔐 *Painel de Gestão:* ${loginUrl}
+📧 *E-mail:* ${tenant.email}
+🔑 *Senha:* ${tenant.password}
+
+📲 *Seu Link Público para Clientes (Instagram / Google Maps):*
+${publicBookingUrl}`;
+
+      copyTextFallback(message);
+      showToast('Dados de acesso copiados para enviar no WhatsApp!');
+    }
+
+    function renderAdminMasterList() {
+      const activeCount = appState.barbershops.filter(t => t.active).length;
+      document.getElementById('admin-stat-active').textContent = activeCount;
+      document.getElementById('admin-stat-mrr').textContent = formatEuro(activeCount * 19.99);
+
+      const container = document.getElementById('admin-tenants-list');
+      if (appState.barbershops.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">Nenhuma barbearia autorizada ainda.</p>`;
+        return;
+      }
+
+      container.innerHTML = appState.barbershops.map(t => `
+        <div class="p-5 rounded-2xl editorial-border bg-navy-950/70 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h3 class="font-editorial font-bold text-base text-white">${t.shop.name}</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-editorial font-bold uppercase ${t.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                  ${t.active ? 'Ativo' : 'Suspenso'}
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 mt-1">
+                Login: <span class="font-mono text-cyan-soft">${t.email}</span> &nbsp;•&nbsp; Senha: <span class="font-mono text-white">${t.password}</span>
+              </p>
+              <p class="text-[11px] text-slate-400 mt-0.5 font-mono">?shop=${t.shop.slug}</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="copyTenantCredentials('${t.id}')"
+                class="px-4 py-2 rounded-full bg-white hover:bg-cyan-soft text-navy-950 font-editorial font-bold text-xs transition">
+                Copiar Dados de Acesso
+              </button>
+              <button onclick="toggleTenantStatus('${t.id}')"
+                class="px-3.5 py-2 rounded-full editorial-border text-xs ${t.active ? 'text-rose-300 hover:border-rose-400' : 'text-emerald-300 hover:border-emerald-400'} transition">
+                ${t.active ? 'Suspender' : 'Reativar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 3. PAINEL ADMINISTRATIVO DO BARBEIRO AUTORIZADO
+    // =========================================================================
+    function openDashboard() {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) {
+        openAuthView();
+        return;
+      }
+      if (!tenant.active) {
+        appState.activeBarberId = null;
+        saveState();
+        openAuthView();
+        return;
+      }
+
+      document.getElementById('dash-shop-title').textContent = tenant.shop.name;
+      document.getElementById('dash-user-email').textContent = tenant.email;
+
+      const dateInput = document.getElementById('dash-filter-date');
+      if (!dateInput.value) dateInput.value = todayISO();
+
+      document.getElementById('set-shop-name').value = tenant.shop.name;
+      document.getElementById('set-shop-slug').value = tenant.shop.slug;
+      document.getElementById('set-open').value = tenant.shop.openTime;
+      document.getElementById('set-close').value = tenant.shop.closeTime;
+      document.getElementById('set-lunch').value = tenant.shop.lunchHour;
+      updateShareUrlField();
+
+      renderAgendaList();
+      renderServicesList();
+      renderBarbersList();
+      navigateTo('dashboard');
+    }
+
+    function switchDashboardTab(tab) {
+      document.querySelectorAll('.dpanel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`dpanel-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('.dtab-btn').forEach(btn => {
+        if (btn.dataset.dtab === tab) {
+          btn.className = 'dtab-btn px-5 py-2.5 rounded-full font-editorial text-xs font-semibold bg-white text-navy-950 transition whitespace-nowrap';
+        } else {
+          btn.className = 'dtab-btn px-5 py-2.5 rounded-full font-editorial text-xs font-semibold editorial-border text-slate-300 hover:text-white transition whitespace-nowrap';
+        }
+      });
+    }
+
+    function getPublicUrlForTenant(tenant) {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?shop=${encodeURIComponent(tenant.shop.slug)}`;
+    }
+
+    function updateShareUrlField() {
+      const tenant = getCurrentBarberTenant();
+      const field = document.getElementById('display-share-url');
+      if (field && tenant) field.value = getPublicUrlForTenant(tenant);
+    }
+
+    function copyPublicLink() {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      copyTextFallback(getPublicUrlForTenant(tenant));
+      showToast('Link público copiado.');
+    }
+
+    function renderAgendaList() {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+
+      const dateFilter = document.getElementById('dash-filter-date').value || todayISO();
+      const list = tenant.appointments
+        .filter(a => a.date === dateFilter)
+        .sort((a, b) => a.time.localeCompare(b.time));
+
+      const activeList = list.filter(a => a.status !== 'Cancelado');
+      const totalRevenue = activeList.reduce((sum, a) => sum + Number(a.price || 0), 0);
+
+      document.getElementById('stat-count').textContent = activeList.length;
+      document.getElementById('stat-revenue').textContent = formatEuro(totalRevenue);
+
+      const container = document.getElementById('agenda-list-container');
+      if (list.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">Nenhum agendamento para ${dateFilter}.</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(apt => `
+        <div class="p-4 rounded-2xl editorial-border bg-navy-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <span class="px-3.5 py-2 rounded-full bg-white text-navy-950 font-editorial font-bold text-xs shrink-0">
+              ${apt.time}
+            </span>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-editorial font-semibold text-sm text-white">${apt.clientName}</span>
+                <span class="text-[10px] uppercase px-2 py-0.5 rounded-full ${apt.status === 'Cancelado' ? 'bg-rose-500/20 text-rose-300' : apt.status === 'Concluído' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-cyan-electric/20 text-cyan-soft'}">
+                  ${apt.status}
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 mt-0.5">${apt.serviceName} (${formatEuro(apt.price)}) • ${apt.barberName}</p>
+              <p class="text-[11px] text-slate-400">${apt.clientPhone}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 self-end sm:self-center">
+            <button onclick="updateAptStatus('${apt.id}', 'Concluído')" class="px-3 py-1.5 rounded-full editorial-border text-[11px] text-white hover:border-cyan-electric">
+              Concluir
+            </button>
+            <button onclick="updateAptStatus('${apt.id}', 'Cancelado')" class="px-3 py-1.5 rounded-full editorial-border text-[11px] text-slate-400 hover:text-rose-300">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateAptStatus(id, status) {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      const item = tenant.appointments.find(a => a.id === id);
+      if (item) {
+        item.status = status;
+        saveState();
+        renderAgendaList();
+        showToast(`Estado alterado para ${status}.`);
+      }
+    }
+
+    function renderServicesList() {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      const container = document.getElementById('services-list-container');
+      container.innerHTML = tenant.shop.services.map(s => `
+        <div class="p-4 rounded-2xl editorial-border bg-navy-950/60 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-editorial font-semibold text-sm text-white">${s.name}</p>
+            <p class="text-xs text-slate-400 mt-0.5">${s.duration} min • <span class="text-cyan-electric font-semibold">${formatEuro(s.price)}</span></p>
+          </div>
+          <button onclick="deleteService('${s.id}')" class="text-xs text-slate-400 hover:text-rose-300 px-2 py-1">
+            Remover
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addNewService(e) {
+      e.preventDefault();
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      const name = document.getElementById('srv-name').value.trim();
+      const price = parseFloat(document.getElementById('srv-price').value);
+      const duration = parseInt(document.getElementById('srv-duration').value, 10);
+
+      tenant.shop.services.push({
+        id: 's-' + Date.now(),
+        name,
+        price,
+        duration
+      });
+      saveState();
+      e.target.reset();
+      renderServicesList();
+      showToast('Serviço adicionado.');
+    }
+
+    function deleteService(id) {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      if (tenant.shop.services.length <= 1) {
+        showToast('Mantenha pelo menos um serviço.');
+        return;
+      }
+      tenant.shop.services = tenant.shop.services.filter(s => s.id !== id);
+      saveState();
+      renderServicesList();
+      showToast('Serviço removido.');
+    }
+
+    function renderBarbersList() {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      const container = document.getElementById('barbers-list-container');
+      container.innerHTML = tenant.shop.barbers.map(b => `
+        <div class="p-4 rounded-2xl editorial-border bg-navy-950/60 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-editorial font-semibold text-sm text-white">${b.name}</p>
+            <p class="text-xs text-slate-400">${b.role}</p>
+          </div>
+          ${tenant.shop.barbers.length > 1 ? `
+            <button onclick="deleteBarber('${b.id}')" class="text-xs text-slate-400 hover:text-rose-300 px-2 py-1">
+              Remover
+            </button>
+          ` : '<span class="text-[11px] text-slate-500">Principal</span>'}
+        </div>
+      `).join('');
+    }
+
+    function addNewBarber(e) {
+      e.preventDefault();
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      const name = document.getElementById('brb-name').value.trim();
+      const role = document.getElementById('brb-role').value.trim();
+      tenant.shop.barbers.push({ id: 'b-' + Date.now(), name, role });
+      saveState();
+      e.target.reset();
+      renderBarbersList();
+      showToast('Barbeiro adicionado.');
+    }
+
+    function deleteBarber(id) {
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      tenant.shop.barbers = tenant.shop.barbers.filter(b => b.id !== id);
+      saveState();
+      renderBarbersList();
+      showToast('Barbeiro removido.');
+    }
+
+    function saveOperatingHours(e) {
+      e.preventDefault();
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      tenant.shop.openTime = document.getElementById('set-open').value;
+      tenant.shop.closeTime = document.getElementById('set-close').value;
+      tenant.shop.lunchHour = document.getElementById('set-lunch').value;
+      saveState();
+      showToast('Horários atualizados.');
+    }
+
+    function saveShopIdentity(e) {
+      e.preventDefault();
+      const tenant = getCurrentBarberTenant();
+      if (!tenant) return;
+      tenant.shop.name = document.getElementById('set-shop-name').value.trim();
+      tenant.shop.slug = toSlug(document.getElementById('set-shop-slug').value);
+      saveState();
+      document.getElementById('dash-shop-title').textContent = tenant.shop.name;
+      document.getElementById('set-shop-slug').value = tenant.shop.slug;
+      updateShareUrlField();
+      showToast('Perfil atualizado.');
+    }
+
+    // =========================================================================
+    // 4. PÁGINA PÚBLICA DE AGENDAMENTO PARA O CLIENTE FINAL
+    // =========================================================================
+    function getPublicTenant() {
+      if (publicViewingTenantId) {
+        return appState.barbershops.find(t => t.id === publicViewingTenantId) || appState.barbershops[0];
+      }
+      return getCurrentBarberTenant() || appState.barbershops[0];
+    }
+
+    function openPublicClientView(isPreview = false, slugParam = null) {
+      let targetTenant = null;
+      if (slugParam) {
+        targetTenant = appState.barbershops.find(t => t.shop.slug === slugParam) || appState.barbershops[0];
+      } else {
+        targetTenant = getCurrentBarberTenant() || appState.barbershops[0];
+      }
+
+      if (!targetTenant) {
+        navigateTo('landing');
+        return;
+      }
+
+      publicViewingTenantId = targetTenant.id;
+
+      const previewBar = document.getElementById('preview-owner-bar');
+      if (isPreview) previewBar.classList.remove('hidden');
+      else previewBar.classList.add('hidden');
+
+      document.getElementById('pub-title').textContent = targetTenant.shop.name;
+      document.getElementById('pub-hours').textContent = `Horário: ${targetTenant.shop.openTime} às ${targetTenant.shop.closeTime}`;
+
+      pubSelectedService = targetTenant.shop.services[0]?.id || null;
+      pubSelectedBarber = targetTenant.shop.barbers[0]?.id || null;
+      pubSelectedTime = null;
+
+      const dateInput = document.getElementById('pub-date');
+      dateInput.value = todayISO();
+      dateInput.min = todayISO();
+
+      document.getElementById('pub-success-container').classList.add('hidden');
+      document.getElementById('pub-form-container').classList.remove('hidden');
+
+      renderPublicOptions();
+      navigateTo('public');
+    }
+
+    function renderPublicOptions() {
+      const tenant = getPublicTenant();
+      if (!tenant) return;
+
+      const srvBox = document.getElementById('pub-services');
+      srvBox.innerHTML = tenant.shop.services.map(s => {
+        const active = s.id === pubSelectedService;
+        return `
+          <button type="button" onclick="selectPubService('${s.id}')"
+            class="w-full p-4 rounded-2xl text-left transition flex items-center justify-between ${active ? 'bg-white text-navy-950 font-semibold' : 'editorial-border bg-navy-950/50 text-white hover:border-cyan-electric'}">
+            <div>
+              <p class="font-editorial text-sm">${s.name}</p>
+              <p class="text-[11px] ${active ? 'text-navy-800' : 'text-slate-400'}">${s.duration} min</p>
+            </div>
+            <span class="font-editorial font-bold text-sm ${active ? 'text-navy-950' : 'text-cyan-electric'}">${formatEuro(s.price)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const brbBox = document.getElementById('pub-barbers');
+      brbBox.innerHTML = tenant.shop.barbers.map(b => {
+        const active = b.id === pubSelectedBarber;
+        return `
+          <button type="button" onclick="selectPubBarber('${b.id}')"
+            class="p-3.5 rounded-2xl text-left transition ${active ? 'bg-white text-navy-950 font-semibold' : 'editorial-border bg-navy-950/50 text-white hover:border-cyan-electric'}">
+            <p class="font-editorial text-sm truncate">${b.name}</p>
+            <p class="text-[11px] truncate ${active ? 'text-navy-800' : 'text-slate-400'}">${b.role}</p>
+          </button>
+        `;
+      }).join('');
+
+      renderPublicSlots();
+    }
+
+    function selectPubService(id) {
+      pubSelectedService = id;
+      renderPublicOptions();
+    }
+
+    function selectPubBarber(id) {
+      pubSelectedBarber = id;
+      pubSelectedTime = null;
+      renderPublicOptions();
+    }
+
+    function renderPublicSlots() {
+      const tenant = getPublicTenant();
+      if (!tenant) return;
+
+      const selectedDate = document.getElementById('pub-date').value;
+      const [oH, oM] = tenant.shop.openTime.split(':').map(Number);
+      const [cH, cM] = tenant.shop.closeTime.split(':').map(Number);
+      let current = oH * 60 + oM;
+      const end = cH * 60 + cM;
+
+      const slots = [];
+      while (current < end) {
+        const hh = String(Math.floor(current / 60)).padStart(2, '0');
+        const mm = String(current % 60).padStart(2, '0');
+        const timeStr = `${hh}:${mm}`;
+        const isLunch = tenant.shop.lunchHour !== 'none' && timeStr.startsWith(tenant.shop.lunchHour.slice(0, 2) + ':');
+        if (!isLunch) slots.push(timeStr);
+        current += 30;
+      }
+
+      const bookedTimes = tenant.appointments
+        .filter(a => a.date === selectedDate && a.barberId === pubSelectedBarber && a.status !== 'Cancelado')
+        .map(a => a.time);
+
+      const slotsBox = document.getElementById('pub-slots');
+      slotsBox.innerHTML = slots.map(t => {
+        const busy = bookedTimes.includes(t);
+        const selected = pubSelectedTime === t && !busy;
+        if (busy) {
+          return `<button type="button" disabled class="py-2.5 rounded-full border border-white/10 text-slate-600 text-xs line-through cursor-not-allowed">${t}</button>`;
+        }
+        return `
+          <button type="button" onclick="selectPubTime('${t}')"
+            class="py-2.5 rounded-full font-editorial text-xs font-semibold transition ${selected ? 'bg-cyan-electric text-navy-950' : 'editorial-border text-white hover:border-cyan-electric'}">
+            ${t}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectPubTime(t) {
+      pubSelectedTime = t;
+      renderPublicSlots();
+    }
+
+    function confirmClientAppointment(e) {
+      e.preventDefault();
+      const tenant = getPublicTenant();
+      if (!tenant) return;
+
+      if (!pubSelectedTime) {
+        showToast('Selecione um horário disponível.');
+        return;
+      }
+
+      const service = tenant.shop.services.find(s => s.id === pubSelectedService);
+      const barber = tenant.shop.barbers.find(b => b.id === pubSelectedBarber);
+      const date = document.getElementById('pub-date').value;
+      const clientName = document.getElementById('pub-client-name').value.trim();
+      const clientPhone = document.getElementById('pub-client-phone').value.trim();
+
+      tenant.appointments.push({
+        id: 'apt-' + Date.now(),
+        date,
+        time: pubSelectedTime,
+        clientName,
+        clientPhone,
+        serviceId: service.id,
+        serviceName: service.name,
+        price: service.price,
+        barberId: barber.id,
+        barberName: barber.name,
+        status: 'Confirmado'
+      });
+      saveState();
+
+      document.getElementById('pub-receipt').innerHTML = `
+        <div class="flex justify-between"><span>Barbearia</span><strong>${tenant.shop.name}</strong></div>
+        <div class="flex justify-between"><span>Serviço</span><strong>${service.name} (${formatEuro(service.price)})</strong></div>
+        <div class="flex justify-between"><span>Profissional</span><strong>${barber.name}</strong></div>
+        <div class="flex justify-between"><span>Data e Hora</span><strong>${date} às ${pubSelectedTime}</strong></div>
+        <div class="flex justify-between"><span>Cliente</span><strong>${clientName}</strong></div>
+      `;
+
+      document.getElementById('pub-form-container').classList.add('hidden');
+      document.getElementById('pub-success-container').classList.remove('hidden');
+      showToast('Marcação confirmada.');
+    }
+
+    function resetPublicForm() {
+      pubSelectedTime = null;
+      document.getElementById('pub-client-name').value = '';
+      document.getElementById('pub-client-phone').value = '';
+      document.getElementById('pub-success-container').classList.add('hidden');
+      document.getElementById('pub-form-container').classList.remove('hidden');
+      renderPublicSlots();
+    }
+
+    // Inicialização ao abrir a página
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const shopSlug = params.get('shop');
+      if (shopSlug) {
+        openPublicClientView(false, shopSlug);
+        return;
+      }
+
+      if (appState.isAdminAuthenticated) {
+        openAdminMasterPanel();
+        return;
+      }
+
+      const activeTenant = getCurrentBarberTenant();
+      if (activeTenant && activeTenant.active) {
+        openDashboard();
+      } else {
+        navigateTo('landing');
+      }
+    });
+  </script>
+</body>
+</html>
